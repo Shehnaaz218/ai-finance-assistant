@@ -2,11 +2,11 @@
 
 FINNIE AI is a conversational finance assistant built with Python, LangChain, OpenAI, and Streamlit. It uses a keyword-based router to direct finance-related questions to one of six specialized agents and stores conversation history in PostgreSQL.
 
-## 🚀 AWS EC2 Deployment
+## ☁️ AWS EC2 Deployment
 
-**AWS-hosted application:** [Open FINNIE AI on AWS EC2](http://ec2-16-178-155-114.ap-southeast-2.compute.amazonaws.com:8501)
+FINNIE AI has been deployed and tested on an Ubuntu-based AWS EC2 instance with PostgreSQL and Streamlit. The current EC2 environment is **private / IP-restricted** and is not published as a public live demo. Public access is intentionally disabled until authentication, chat-history isolation, HTTPS, and usage safeguards are in place.
 
-> **Access note:** The EC2 security group currently allows Streamlit access only from approved IP addresses. The link may not open for other visitors until their IP is allowlisted. The instance must be running and have a valid OpenAI API key configured. This is an EC2 deployment endpoint, not yet a public, unrestricted demo.
+Deployment setup and instructions are documented below. A public demo URL will be added here after the application is secured for external visitors.
 
 ## Features
 
