@@ -1,76 +1,88 @@
-# FINNIE AI — Multi-Agent Personal Finance Assistant
+# 💰 FINNIE AI — AI-Powered Personal Finance Assistant
 
-FINNIE AI is a conversational finance assistant built with Python, LangChain, OpenAI, and Streamlit. It uses a keyword-based router to direct finance-related questions to one of six specialized agents and stores conversation history in PostgreSQL.
+FINNIE AI is a conversational personal-finance assistant built with Python, LangChain, OpenAI, and Streamlit. A keyword-based finance query router directs user questions to six specialized agents, and PostgreSQL stores conversation history.
 
-## ☁️ AWS EC2 Deployment
+## 🚀 Live Demo — AWS EC2
 
-FINNIE AI has been deployed and tested on an Ubuntu-based AWS EC2 instance with PostgreSQL and Streamlit. The current EC2 environment is **private / IP-restricted** and is not published as a public live demo. Public access is intentionally disabled until authentication, chat-history isolation, HTTPS, and usage safeguards are in place.
+**Open the deployed application:** [http://16.178.155.114:8501](http://16.178.155.114:8501)
 
-Deployment setup and instructions are documented below. A public demo URL will be added here after the application is secured for external visitors.
+The application is hosted on an Ubuntu AWS EC2 instance and served by Streamlit on port `8501`. A `systemd` service named `finnie-ai` manages the process, starts it when the EC2 instance boots, and restarts it if the process exits unexpectedly.
 
-## Features
+**Availability:** The EC2 instance and the `finnie-ai` service must remain running for the demo link to work. The URL uses the instance's current public IPv4 address; it may change after the instance is stopped and started unless an Elastic IP is assigned.
 
-- **Finance Q&A:** Answers general personal-finance and financial-literacy questions. The finance agent can use earlier messages from the current conversation as context.
-- **Portfolio analysis:** Generates an LLM-based analysis from portfolio details supplied in the user's question.
-- **Market queries:** Uses yfinance for supported stock-price lookups and an LLM for general market questions.
-- **Financial goal planning:** Generates savings and financial-goal guidance from a user's prompt.
-- **Tax explanations:** Explains tax-related questions in beginner-friendly language.
-- **Financial news queries:** Provides LLM-generated responses to financial-news prompts. The current news agent does not independently fetch or verify live news articles.
-- **Conversation history:** Saves chats, messages, and query logs in PostgreSQL.
-- **Risk-profile form:** Collects age, monthly income, and risk appetite in the Streamlit sidebar and submits the resulting prompt through the existing router.
-- **Response evaluation:** Includes BLEU, ROUGE-L, and LLM-judge evaluation utilities.
+**Security note:** This demo currently uses HTTP (not HTTPS) and its Streamlit port is publicly reachable. Do not enter real bank credentials, account numbers, or sensitive personal financial information. The deployment is intended for demonstration and evaluation, not as a hardened production financial service.
 
-## Architecture
+## ✨ Features
 
-The current interactive chat flow is:
+- **Finance Q&A Agent:** Answers general finance-related questions using OpenAI GPT-4o-mini and can use earlier messages from the current conversation.
+- **Portfolio Analysis Agent:** Handles portfolio and investment-related questions using information supplied in the prompt.
+- **Market Analysis Agent:** Provides market insights and can retrieve stock prices through yFinance.
+- **Financial Goal Agent:** Helps users explore savings goals and financial planning.
+- **Tax Agent:** Explains tax-related topics in beginner-friendly language.
+- **Financial News Agent:** Responds to financial-news prompts; it does not currently fetch or verify live news articles.
+- **Finance Query Guardrail:** Restricts the main chat to finance-related queries.
+- **Chat History:** Persists conversations, messages, and query logs in PostgreSQL.
+- **Risk Profile Form:** Collects age, monthly income, and risk appetite through the Streamlit interface and submits the resulting prompt through the existing router.
+- **Response Evaluation:** Displays BLEU, ROUGE-L, and LLM-judge results.
+- **Separate RAG Utility:** Includes a ChromaDB-based document retrieval pipeline. This utility is separate from the main Streamlit chat route.
+
+## 🏗️ Architecture
+
+The current main chat flow uses a finance-query guardrail followed by keyword-based routing to one of six agents.
 
 ```text
-User
-  |
-  v
-Streamlit UI (ui/app.py)
-  |
-  +--> PostgreSQL (chat history, messages, query logs)
-  |
-  v
-Keyword-based finance query router (workflow/router.py)
-  |
-  +--> Finance agent
-  +--> Portfolio agent
-  +--> Market agent ----> yfinance (stock-price lookup)
-  +--> Goal agent
-  +--> Tax agent
-  +--> News agent
-  |
-  v
-OpenAI GPT-4o-mini (agent responses)
-  |
-  v
-Streamlit response + evaluation metrics
+                    User Query
+                        |
+                        v
+                Streamlit Interface
+                        |
+                        v
+                Finance Guardrail
+                        |
+                        v
+                   Query Router
+                        |
+       +----------------+----------------+
+       |        |        |       |       |
+       v        v        v       v       v
+    Finance  Portfolio  Market  Goal    Tax    News
+     Agent    Agent     Agent  Agent  Agent   Agent
+       |        |        |       |      |      |
+       +--------+--------+-------+------+------+
+                        |
+                        v
+                 OpenAI GPT-4o-mini
+                        |
+                        v
+                   AI Response
+
+           PostgreSQL stores chats, messages,
+                    and query logs
 ```
 
-The router first checks for finance-related keywords and then selects an agent using keyword rules. This is a rule-based routing implementation, rather than an autonomous LangGraph workflow.
+The router uses keyword rules. It is a rule-based routing implementation, not an autonomous LangGraph workflow.
 
 ### Separate RAG component
 
-A ChromaDB-based retrieval-augmented generation utility is available at `rag/rag_pipeline.py`. It loads `data/finance.txt`, splits the text into chunks, creates OpenAI embeddings, retrieves similar chunks, and asks an LLM to answer using the retrieved context.
+The repository contains a standalone RAG pipeline at `rag/rag_pipeline.py`. It loads `data/finance.txt`, splits the text into chunks, creates OpenAI embeddings, stores them in ChromaDB, retrieves similar chunks, and asks an LLM to answer using the retrieved context.
 
-**Current integration status:** This RAG utility is separate from the main Streamlit chat route; `workflow/router.py` does not currently call it. The main chatbot should therefore not be described as using RAG for every conversation.
+**Integration status:** The RAG utility is not currently called by the main Streamlit chat-routing flow. It should be considered a separate project component, not a retrieval service used by every chatbot query.
 
-## Technology stack
+## 🛠️ Technology Stack
 
-| Area | Tools |
+| Category | Technologies |
 |---|---|
 | Language | Python |
-| LLM integration | OpenAI GPT-4o-mini, LangChain, langchain-openai |
+| LLM | OpenAI GPT-4o-mini |
+| LLM framework | LangChain, langchain-openai |
 | User interface | Streamlit |
 | Database | PostgreSQL, psycopg2 |
 | Vector store / RAG utility | ChromaDB, OpenAI embeddings |
-| Market data | yfinance |
+| Market data | yFinance |
 | Evaluation | NLTK BLEU, ROUGE-L, LLM-based judge |
-| Deployment | Ubuntu on AWS EC2 |
+| Deployment | Ubuntu, AWS EC2, systemd |
 
-## Project structure
+## 📁 Project Structure
 
 ```text
 ai-finance-assistant/
@@ -82,14 +94,16 @@ ai-finance-assistant/
 ├── memory/          # Memory-related components
 ├── rag/             # Standalone ChromaDB RAG pipeline
 ├── ui/              # Streamlit application
-├── utils/            # Shared utilities
-├── workflow/         # Finance query validation and agent routing
-├── database.py       # PostgreSQL connection and persistence functions
-├── main.py           # Project entry point / supporting script
-└── requirements.txt  # Python dependencies
+├── utils/           # Shared utilities
+├── workflow/        # Finance query validation and routing
+├── database.py      # PostgreSQL connection and persistence
+├── main.py          # Project entry point / supporting script
+└── requirements.txt # Python dependencies
 ```
 
-## Run locally
+## ⚙️ Run Locally
+
+The deployment branch used for the EC2 setup is `render-deploy`.
 
 ### 1. Clone the repository
 
@@ -100,8 +114,6 @@ cd ai-finance-assistant
 
 ### 2. Create and activate a virtual environment
 
-Python 3.12 is used in the current AWS deployment.
-
 **Ubuntu / macOS**
 ```bash
 python3 -m venv venv
@@ -111,7 +123,7 @@ source venv/bin/activate
 **Windows PowerShell**
 ```powershell
 py -3.12 -m venv venv
-.\venv\Scripts\Activate.ps1
+.\\venv\\Scripts\\Activate.ps1
 ```
 
 ### 3. Install dependencies
@@ -123,16 +135,14 @@ pip install -r requirements.txt
 
 ### 4. Configure environment variables
 
-Create a file named `.env` in the project root:
+Create a `.env` file in the project root:
 
 ```env
 OPENAI_API_KEY=your_openai_api_key
 DATABASE_URL=postgresql://finnie_user:your_database_password@localhost:5432/finnie_ai
 ```
 
-Replace the placeholders with your own credentials. Do not commit `.env` or expose API keys and database passwords. The repository's `.gitignore` excludes environment files.
-
-If your database password contains reserved URL characters (for example, `@`, `/`, or `#`), URL-encode those characters in the connection string.
+Replace the placeholders with your own credentials. Do not commit `.env` or expose API keys and database passwords. The repository's `.gitignore` excludes environment files. If your database password contains reserved URL characters (such as `@`, `/`, or `#`), URL-encode them in the connection string.
 
 ### 5. Create the PostgreSQL database
 
@@ -143,9 +153,9 @@ CREATE USER finnie_user WITH PASSWORD 'replace_with_a_strong_password';
 CREATE DATABASE finnie_ai OWNER finnie_user;
 ```
 
-Ensure the `DATABASE_URL` in `.env` matches the database credentials and connection details.
+Ensure the `DATABASE_URL` in `.env` matches the database credentials.
 
-### 6. Initialize the tables
+### 6. Initialize the database tables
 
 ```bash
 python -c "from dotenv import load_dotenv; load_dotenv(); from database import initialize_database; initialize_database(); print('Database initialized')"
@@ -159,40 +169,97 @@ The application creates the `chats`, `messages`, and `query_logs` tables if they
 streamlit run ui/app.py
 ```
 
-Open the local URL printed by Streamlit (usually `http://localhost:8501`).
+Open the local URL printed by Streamlit, usually `http://localhost:8501`.
 
-## AWS EC2 deployment
+## ☁️ AWS EC2 Deployment
 
-The application has been deployed on an Ubuntu-based AWS EC2 instance. The server setup used Python, a virtual environment, PostgreSQL, and Streamlit.
+The live application runs on an Ubuntu EC2 instance. The deployment uses Python, a virtual environment, PostgreSQL, Streamlit, and a `systemd` service.
 
-For a basic EC2 launch:
+### Start Streamlit manually
 
-1. Install Git, Python, Python virtual-environment support, build tools, and PostgreSQL on the instance.
-2. Clone the `render-deploy` branch and install the requirements.
-3. Configure the server-side `.env` file with an active OpenAI API key and the PostgreSQL connection string.
-4. Initialize the database tables.
-5. Start Streamlit so it listens on the EC2 network interface:
+From the project directory, activate the virtual environment and run:
 
-   ```bash
-   streamlit run ui/app.py --server.address 0.0.0.0 --server.port 8501
-   ```
+```bash
+source venv/bin/activate
+streamlit run ui/app.py --server.address 0.0.0.0 --server.port 8501
+```
 
-6. Allow inbound TCP port `8501` only from the IP addresses that need access. Keep PostgreSQL port `5432` private; it does not need to be open to the public internet.
+### Run Streamlit as a persistent systemd service
 
-For a production deployment, add HTTPS through a reverse proxy, manage secrets securely, configure a supervised service such as systemd, and arrange database backups and monitoring. The basic EC2 setup described here is a deployment demonstration, not a hardened production architecture.
+The deployed service is named `finnie-ai`. The service runs independently of the browser-based SSH session, restarts the application if it exits, and starts automatically when the EC2 instance boots.
 
-## Notes and current limitations
+Useful service-management commands:
 
-- An active OpenAI API key and a project with API access are required for LLM-powered agents and the RAG utility.
-- Portfolio analysis is based on information supplied in the user's prompt; there is no brokerage-account integration in the current code.
+```bash
+# Check service status
+sudo systemctl status finnie-ai --no-pager
+
+# Start the service
+sudo systemctl start finnie-ai
+
+# Stop the service
+sudo systemctl stop finnie-ai
+
+# Restart the service
+sudo systemctl restart finnie-ai
+
+# Enable automatic startup at boot
+sudo systemctl enable finnie-ai
+
+# View recent application logs
+sudo journalctl -u finnie-ai -n 100 --no-pager
+```
+
+### Network and security configuration
+
+- Allow inbound TCP port `8501` in the EC2 security group for the visitors who need to access the Streamlit demo. The current demo port is publicly reachable over IPv4.
+- Restrict SSH (TCP port `22`) to trusted source IP addresses and the required AWS EC2 Instance Connect prefix list; do not expose SSH to the entire internet.
+- Keep PostgreSQL port `5432` private. It does not need to be open to the public internet.
+- The current demo uses HTTP. For a production-facing deployment, add HTTPS through a reverse proxy, authentication, rate limiting, secure secret management, monitoring, and database backups.
+- Keep the EC2 instance running while the demo link is needed. If the instance is stopped and later started, its public IPv4 address may change unless an Elastic IP is attached.
+
+## 🗄️ Database
+
+The application uses PostgreSQL for conversation persistence.
+
+| Table | Purpose |
+|---|---|
+| `chats` | Stores conversation IDs, titles, and timestamps |
+| `messages` | Stores user and assistant messages |
+| `query_logs` | Stores submitted user queries |
+
+## 📊 Response Evaluation
+
+The evaluation module reports:
+
+- **BLEU:** Text similarity between the reference and generated response.
+- **ROUGE-L:** Longest-common-subsequence overlap.
+- **LLM Judge:** Uses GPT-4o-mini to classify a response as Correct, Partially Correct, or Incorrect.
+
+The current implementation uses the user's query as the text reference for BLEU and ROUGE-L. These are basic text-overlap indicators, not validated measures of financial-answer correctness.
+
+## ⚠️ Notes and Limitations
+
+- An active OpenAI API key and API access are required for LLM-powered agents and the RAG utility.
+- Portfolio analysis is based on details supplied by the user; there is no brokerage-account integration.
 - The news agent does not currently connect to a live news provider.
-- The market agent uses yfinance for stock-price lookups; third-party data availability and timing may vary.
-- The RAG utility is separate from the main chatbot route, as described above.
-- Evaluation scores are experimental indicators. BLEU and ROUGE-L currently compare the generated response with the original query text, so they should not be treated as validated measures of financial-answer correctness.
-- FINNIE AI provides informational assistance, not personalized investment, tax, or legal advice. Users should verify important financial decisions with qualified professionals.
+- Stock-price results depend on yFinance and may be delayed or unavailable.
+- A Risk Agent module exists in the repository, but the current query router connects six agents and does not route directly to the Risk Agent.
+- The standalone RAG and memory components are not wired into the main chat-routing flow as separate retrieval/memory services.
+- The AWS demo is an evaluation deployment, not a hardened production financial service. Do not enter sensitive personal or financial information.
 
-## Security
+## 🔐 Disclaimer and Security
+
+FINNIE AI provides educational information, not personalized investment, tax, or legal advice. Verify important decisions with qualified professionals.
 
 - Keep `.env`, API keys, database passwords, and personal financial information out of Git.
-- Use a restricted inbound rule for the Streamlit port.
+- Avoid entering real financial information into the public demo.
 - Do not expose PostgreSQL directly to the public internet.
+- Use HTTPS and authentication before using the application with real users or sensitive data.
+
+## 👩‍💻 Author
+
+**Shahanaz Begum**
+
+- GitHub: [Shehnaaz218](https://github.com/Shehnaaz218)
+- Repository: [FINNIE AI](https://github.com/Shehnaaz218/ai-finance-assistant)
