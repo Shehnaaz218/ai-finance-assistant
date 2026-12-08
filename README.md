@@ -1,14 +1,16 @@
 # 💰 FINNIE AI — AI-Powered Personal Finance Assistant
 
-FINNIE AI is a conversational personal-finance assistant built with Python, LangChain, OpenAI, and Streamlit. It uses a keyword-based router to direct finance-related questions to six specialized agents and stores conversations in PostgreSQL.
+FINNIE AI is a conversational personal-finance assistant built with Python, LangChain, OpenAI, and Streamlit. A keyword-based finance query router directs user questions to six specialized agents, and PostgreSQL stores conversation history.
 
-## 🚀 AWS EC2 Deployment
+## 🚀 Live Demo — AWS EC2
 
-**AWS-hosted application:** [Open FINNIE AI on AWS EC2](http://ec2-16-178-155-114.ap-southeast-2.compute.amazonaws.com:8501)
+**Open the deployed application:** [http://16.178.155.114:8501](http://16.178.155.114:8501)
 
-> **Access note:** The EC2 security group is currently configured to allow Streamlit access only from approved IP addresses. The link may not open for other visitors until their IP is allowlisted. The application also requires the EC2 instance to be running and a valid OpenAI API key to be configured on the server. This is an EC2 deployment endpoint, not yet a public, unrestricted demo.
+The application is hosted on an Ubuntu AWS EC2 instance and served by Streamlit on port `8501`. A `systemd` service named `finnie-ai` manages the process, starts it when the EC2 instance boots, and restarts it if the process exits unexpectedly.
 
-The application is deployed on an Ubuntu AWS EC2 instance with Python 3.12, a virtual environment, PostgreSQL 16, and Streamlit. The deployed source code is on the `render-deploy` branch.
+**Availability:** The EC2 instance and the `finnie-ai` service must remain running for the demo link to work. The URL uses the instance's current public IPv4 address; it may change after the instance is stopped and started unless an Elastic IP is assigned.
+
+**Security note:** This demo currently uses HTTP (not HTTPS) and its Streamlit port is publicly reachable. Do not enter real bank credentials, account numbers, or sensitive personal financial information. The deployment is intended for demonstration and evaluation, not as a hardened production financial service.
 
 ## ✨ Features
 
@@ -20,9 +22,9 @@ The application is deployed on an Ubuntu AWS EC2 instance with Python 3.12, a vi
 - **Financial News Agent:** Responds to financial-news prompts; it does not currently fetch or verify live news articles.
 - **Finance Query Guardrail:** Restricts the main chat to finance-related queries.
 - **Chat History:** Persists conversations, messages, and query logs in PostgreSQL.
-- **Risk Profile Form:** Collects age, monthly income, and risk appetite through the Streamlit interface and sends a generated prompt through the existing router.
+- **Risk Profile Form:** Collects age, monthly income, and risk appetite through the Streamlit interface and submits the resulting prompt through the existing router.
 - **Response Evaluation:** Displays BLEU, ROUGE-L, and LLM-judge results.
-- **Separate RAG Utility:** Includes a ChromaDB-based document retrieval pipeline.
+- **Separate RAG Utility:** Includes a ChromaDB-based document retrieval pipeline. This utility is separate from the main Streamlit chat route.
 
 ## 🏗️ Architecture
 
@@ -78,7 +80,7 @@ The repository contains a standalone RAG pipeline at `rag/rag_pipeline.py`. It l
 | Vector store / RAG utility | ChromaDB, OpenAI embeddings |
 | Market data | yFinance |
 | Evaluation | NLTK BLEU, ROUGE-L, LLM-based judge |
-| Deployment | Ubuntu, AWS EC2 |
+| Deployment | Ubuntu, AWS EC2, systemd |
 
 ## 📁 Project Structure
 
@@ -101,9 +103,9 @@ ai-finance-assistant/
 
 ## ⚙️ Run Locally
 
-The deployed version is on the `render-deploy` branch. To work with the same source code:
+The deployment branch used for the EC2 setup is `render-deploy`.
 
-### 1. Clone the deployment branch
+### 1. Clone the repository
 
 ```bash
 git clone --branch render-deploy --single-branch https://github.com/Shehnaaz218/ai-finance-assistant.git
@@ -121,7 +123,7 @@ source venv/bin/activate
 **Windows PowerShell**
 ```powershell
 py -3.12 -m venv venv
-.\venv\Scripts\Activate.ps1
+.\\venv\\Scripts\\Activate.ps1
 ```
 
 ### 3. Install dependencies
@@ -169,94 +171,52 @@ streamlit run ui/app.py
 
 Open the local URL printed by Streamlit, usually `http://localhost:8501`.
 
-## ☁️ AWS EC2 Deployment Guide
+## ☁️ AWS EC2 Deployment
 
-The current AWS deployment uses an Ubuntu EC2 instance. These are the main setup steps used for the deployment.
+The live application runs on an Ubuntu EC2 instance. The deployment uses Python, a virtual environment, PostgreSQL, Streamlit, and a `systemd` service.
 
-### 1. Prepare the EC2 instance
+### Start Streamlit manually
 
-Launch an Ubuntu EC2 instance, configure SSH access, and connect to it using your downloaded key pair. Do not share or commit the private key file.
-
-### 2. Install system dependencies
+From the project directory, activate the virtual environment and run:
 
 ```bash
-sudo apt update
-sudo apt install -y git python3 python3-pip python3-venv python3-dev build-essential libpq-dev postgresql postgresql-contrib
-```
-
-### 3. Clone the project and install Python dependencies
-
-```bash
-git clone --branch render-deploy --single-branch https://github.com/Shehnaaz218/ai-finance-assistant.git
-cd ai-finance-assistant
-python3 -m venv venv
 source venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-### 4. Configure PostgreSQL
-
-Start and verify PostgreSQL:
-
-```bash
-sudo systemctl enable --now postgresql
-sudo pg_lsclusters
-pg_isready
-```
-
-Create the project database and role:
-
-```bash
-sudo -u postgres psql
-```
-
-Then run these SQL commands in the PostgreSQL console:
-
-```sql
-CREATE USER finnie_user;
-\\password finnie_user
-CREATE DATABASE finnie_ai OWNER finnie_user;
-\\q
-```
-
-Set a strong password when prompted. Keep PostgreSQL bound to the server; do not expose port `5432` to the public internet.
-
-### 5. Configure the application environment
-
-Create `.env` in the project root and add your active OpenAI API key and PostgreSQL connection string:
-
-```env
-OPENAI_API_KEY=your_openai_api_key
-DATABASE_URL=postgresql://finnie_user:your_database_password@localhost:5432/finnie_ai
-```
-
-Protect the file and keep it out of Git:
-
-```bash
-chmod 600 .env
-git check-ignore -v .env
-```
-
-Initialize the required tables:
-
-```bash
-python -c "from dotenv import load_dotenv; load_dotenv(); from database import initialize_database; initialize_database(); print('Database initialized')"
-```
-
-### 6. Start the Streamlit server
-
-```bash
 streamlit run ui/app.py --server.address 0.0.0.0 --server.port 8501
 ```
 
-Open the EC2 public DNS or public IP with port `8501` in a browser.
+### Run Streamlit as a persistent systemd service
 
-### 7. Configure inbound access securely
+The deployed service is named `finnie-ai`. The service runs independently of the browser-based SSH session, restarts the application if it exits, and starts automatically when the EC2 instance boots.
 
-Allow inbound TCP port `8501` only from the IP addresses that require access. The current deployment is IP-restricted. Do not open PostgreSQL port `5432` publicly.
+Useful service-management commands:
 
-For a public-facing production demo, configure HTTPS through a reverse proxy, add authentication and rate limiting, manage secrets securely, and configure a supervised service such as systemd. The current basic EC2 endpoint is not a hardened public production deployment.
+```bash
+# Check service status
+sudo systemctl status finnie-ai --no-pager
+
+# Start the service
+sudo systemctl start finnie-ai
+
+# Stop the service
+sudo systemctl stop finnie-ai
+
+# Restart the service
+sudo systemctl restart finnie-ai
+
+# Enable automatic startup at boot
+sudo systemctl enable finnie-ai
+
+# View recent application logs
+sudo journalctl -u finnie-ai -n 100 --no-pager
+```
+
+### Network and security configuration
+
+- Allow inbound TCP port `8501` in the EC2 security group for the visitors who need to access the Streamlit demo. The current demo port is publicly reachable over IPv4.
+- Restrict SSH (TCP port `22`) to trusted source IP addresses and the required AWS EC2 Instance Connect prefix list; do not expose SSH to the entire internet.
+- Keep PostgreSQL port `5432` private. It does not need to be open to the public internet.
+- The current demo uses HTTP. For a production-facing deployment, add HTTPS through a reverse proxy, authentication, rate limiting, secure secret management, monitoring, and database backups.
+- Keep the EC2 instance running while the demo link is needed. If the instance is stopped and later started, its public IPv4 address may change unless an Elastic IP is attached.
 
 ## 🗄️ Database
 
@@ -286,15 +246,16 @@ The current implementation uses the user's query as the text reference for BLEU 
 - Stock-price results depend on yFinance and may be delayed or unavailable.
 - A Risk Agent module exists in the repository, but the current query router connects six agents and does not route directly to the Risk Agent.
 - The standalone RAG and memory components are not wired into the main chat-routing flow as separate retrieval/memory services.
-- The AWS endpoint is currently restricted by the EC2 security group's allowed source IP addresses.
+- The AWS demo is an evaluation deployment, not a hardened production financial service. Do not enter sensitive personal or financial information.
 
 ## 🔐 Disclaimer and Security
 
 FINNIE AI provides educational information, not personalized investment, tax, or legal advice. Verify important decisions with qualified professionals.
 
 - Keep `.env`, API keys, database passwords, and personal financial information out of Git.
-- Restrict inbound access to the Streamlit port.
+- Avoid entering real financial information into the public demo.
 - Do not expose PostgreSQL directly to the public internet.
+- Use HTTPS and authentication before using the application with real users or sensitive data.
 
 ## 👩‍💻 Author
 
